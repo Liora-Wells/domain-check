@@ -93,7 +93,7 @@ function getSiteBg() {
 
 function setSiteBg(url) {
     try {
-        if (url && /^https?:\/\//.test(url)) localStorage.setItem(SITE_BG_CACHE_KEY, url);
+        if (url && (url.startsWith('http://') || url.startsWith('https://'))) localStorage.setItem(SITE_BG_CACHE_KEY, url);
     } catch (e) { }
 }
 
