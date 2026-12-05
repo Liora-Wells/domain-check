@@ -47,6 +47,8 @@ body::after {
     --text-secondary: #555;
     --border-color: #ccc;
     --primary-border: rgba(24, 109, 179, 0.35);
+    --on-primary: #ffffff;
+    --warning: #b06a00;
     --bg-color: #e9eceb;
     --bg-image: none;
     --bg-overlay: transparent;
@@ -93,9 +95,9 @@ body::after {
 }
 .export-btn, .import-btn { background-color: #1eaf5b; color: white; }
 .export-btn:hover, .import-btn:hover { background-color: #1c914d; }
-.add-btn { background-color: var(--primary); color: white; }
+.add-btn { background-color: var(--primary); color: var(--on-primary); }
 .add-btn:hover { background-color: var(--primary-hover); }
-.login-btn { background-color: var(--primary); color: white; }
+.login-btn { background-color: var(--primary); color: var(--on-primary); }
 .login-btn:hover { background-color: var(--primary-hover); }
 .logout-btn { background-color: var(--danger); color: white; }
 .logout-btn:hover { background-color: var(--danger-hover); }
@@ -127,18 +129,23 @@ body::after {
     cursor: pointer;
 }
 .summary-card.active {
-    background-color: var(--color); 
-    color: white; 
+    background-color: var(--color-bg);
+    color: var(--on-color);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     box-shadow: 2px 4px 4px rgba(0,0,0,0.2);
     transition: all 0.3s ease;
 }
 .summary-card:hover { transform: translateY(-3px); box-shadow: 0 0 8px rgba(0,0,0,0.25); }
-.summary-card h3 { margin: 0 0 5px 0; font-size: 1.1rem; color: var(--color); text-shadow: 0.5px 0.5px 4px rgba(255, 255, 255, 0.3); }
-.summary-card.active h3 { color: white; text-shadow: 0.5px 0.5px 4px rgba(0, 0, 0, 0.6); }
-.summary-card p { margin: 0; font-size: 2rem; font-weight: bold; color: var(--color); text-shadow: 1px 1px 4px rgba(255, 255, 255, 0.3); }
-.summary-card.active p { color: white; text-shadow: 1px 1px 4px rgba(0, 0, 0, 0.6); }
+.summary-card[data-filter="全部"] { --color: #186db3; --color-text: #186db3; --color-bg: #186db3; --on-color: #ffffff; }
+.summary-card[data-filter="正常"] { --color: #1dab58; --color-text: #127a3d; --color-bg: #127a3d; --on-color: #ffffff; }
+.summary-card[data-filter="将到期"] { --color: #f39c12; --color-text: #8a5a00; --color-bg: #b06a00; --on-color: #ffffff; }
+.summary-card[data-filter="已到期"] { --color: #e74c3c; --color-text: #b02a1c; --color-bg: #b02a1c; --on-color: #ffffff; }
+.summary-card[data-filter="永久"] { --color: #27ae60; --color-text: #177a43; --color-bg: #177a43; --on-color: #ffffff; }
+.summary-card h3 { margin: 0 0 5px 0; font-size: 1.1rem; color: var(--color-text); }
+.summary-card.active h3 { color: var(--on-color); }
+.summary-card p { margin: 0; font-size: 2rem; font-weight: bold; color: var(--color-text); }
+.summary-card.active p { color: var(--on-color); }
 
 /* 控制区分组标签和搜索 */
 .controls-container {
@@ -170,7 +177,7 @@ body::after {
     transition: background-color 0.3s, border-color 0.3s;
     border: none;
 }
-.tab-btn.active { background-color: var(--primary); color: white; }
+.tab-btn.active { background-color: var(--primary); color: var(--on-primary); }
 .search-container {
     display: flex;
     align-items: center;
@@ -239,7 +246,7 @@ body::after {
     padding: 4px 8px;
     margin-left: 8px;
     border-radius: 50px;
-    color: white;
+    color: #0b1116;
     font-size: 0.8rem;
     line-height: 0.95;
     background-color: var(--status-color);
@@ -249,7 +256,7 @@ body::after {
     padding: 2px 7px;
     margin: 1px 2px;
     border-radius: 50px;
-    color: var(--primary);
+    color: var(--primary-hover);
     font-size: 0.72rem;
     line-height: 1.4;
     background-color: var(--primary-bg-light);
@@ -302,7 +309,10 @@ body::after {
     transform: translateY(-50%);
     font-size: 0.75rem;
     color: var(--text-color);
-    line-height: 1;
+    background: var(--card-bg);
+    border-radius: 4px;
+    padding: 0 4px;
+    line-height: 1.4;
     z-index: 2;
 }
 .progress-text {
@@ -310,8 +320,10 @@ body::after {
     text-align: center;
     margin-top: 5px;
     font-weight: bold;
-    color: var(--text-secondary);
+    color: var(--status-text, var(--text-secondary));
 }
+.progress-text-permanent { color: var(--status-text); font-weight: bold; }
+.status-text-strong { color: var(--status-text, var(--text-color)); font-weight: bold; }
 
 /* 卡片操作按钮区域 */
 .card-actions {
@@ -344,17 +356,21 @@ body::after {
 .edit-icon { color: var(--primary); }
 .edit-icon:hover { color: var(--primary-hover); }
 .renew-icon { color: #27ae60; }
+html[data-theme="dark"] .renew-icon { color: #3ddc84; }
+html[data-theme="dark"] .renew-icon:hover { color: #5ce89b; }
 .renew-icon:hover { color: #1e8449; }
 .delete-icon { color: var(--danger); }
 .delete-icon:hover { color: var(--danger-hover); }
 .copy-icon { color: #8e44ad; }
+html[data-theme="dark"] .copy-icon { color: #c39bd3; }
+html[data-theme="dark"] .copy-icon:hover { color: #d7b9e4; }
 .copy-icon:hover { color: #7d3c9a; }
 
 .card-permanent-badge {
     padding: 4px 8px;
     margin-left: 8px;
     border-radius: 50px;
-    color: white;
+    color: #0b1116;
     font-size: 0.8rem;
     line-height: 0.95;
     display: inline-flex;
@@ -363,7 +379,7 @@ body::after {
     font-weight: 500;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
     transition: background-color 0.3s, transform 0.2s;
-    background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+    background: var(--status-color, #27ae60);
 }
 
 .card-permanent-badge:hover {
@@ -415,11 +431,13 @@ body::after {
     padding: 8px 12px;
     margin: 0 4px;
     cursor: pointer;
+    color: var(--text-color);
     border-radius: 8px;
 }
+.page-btn:disabled { color: var(--text-secondary); cursor: default; }
 .page-btn.active {
     background-color: var(--primary);
-    color: white;
+    color: var(--on-primary);
 }
 .page-dots {
     padding: 8px 6px;
@@ -453,7 +471,7 @@ body::after {
     position: relative;
 }
 .close-btn {
-    color: #aaa;
+    color: var(--text-secondary);
     float: right;
     font-size: 28px;
     font-weight: bold;
@@ -486,7 +504,7 @@ body::after {
 .renewal-group select { width: 120px; flex-shrink: 0; cursor: pointer; }
 .form-warning {
     font-size: 0.85rem;
-    color: #f39c12;
+    color: var(--warning);
     margin-bottom: 10px;
     min-height: 18px;
 }
@@ -515,7 +533,7 @@ body::after {
     font-size: 0.75rem;
     background-color: var(--primary-bg-light);
     border-radius: 50px;
-    color: var(--primary);
+    color: var(--primary-hover);
     line-height: 1.5;
 }
 .group-tag-remove {
@@ -552,7 +570,7 @@ body::after {
     top: 50%;
     transform: translateY(-50%);
     pointer-events: none;
-    color: #999;
+    color: var(--text-secondary);
     font-size: 0.7rem;
 }
 
@@ -755,6 +773,8 @@ html[data-theme="dark"] {
     --text-secondary: #a8b0ba;
     --border-color: #3a414b;
     --danger-hover: #ff6b5a;
+    --on-primary: #0b1116;
+    --warning: #ffc978;
 }
 html[data-theme="dark"] .summary-card h3,
 html[data-theme="dark"] .summary-card p { text-shadow: none; }
@@ -763,8 +783,23 @@ html[data-theme="dark"] .group-tag.tag-ungrouped { background-color: rgba(255, 2
 html[data-theme="dark"] .card-permanent-badge { box-shadow: none; }
 html[data-theme="dark"] .modal-content,
 html[data-theme="dark"] .toast-card { border-color: rgba(255, 255, 255, 0.12); }
-html[data-theme="dark"] .summary-card.active h3,
-html[data-theme="dark"] .summary-card.active p { color: #fff; }
+html[data-theme="dark"] .summary-card[data-filter="全部"] { --color: #4aa3e0; --color-text: #6cb8ee; --color-bg: #4aa3e0; --on-color: #0b1116; }
+html[data-theme="dark"] .summary-card[data-filter="正常"] { --color: #3ddc84; --color-text: #5ce89b; --color-bg: #3ddc84; --on-color: #0b1116; }
+html[data-theme="dark"] .summary-card[data-filter="将到期"] { --color: #ffb547; --color-text: #ffc978; --color-bg: #ffb547; --on-color: #0b1116; }
+html[data-theme="dark"] .summary-card[data-filter="已到期"] { --color: #ff6b5a; --color-text: #ff9385; --color-bg: #ff6b5a; --on-color: #0b1116; }
+html[data-theme="dark"] .summary-card[data-filter="永久"] { --color: #34d17a; --color-text: #5ce89b; --color-bg: #34d17a; --on-color: #0b1116; }
+
+/* 域名状态色板：同一状态在浅色与深色下各有一套文字色 */
+.domain-card[data-status="normal"] { --status-color: #2ecc71; --status-text: #177a43; }
+.domain-card[data-status="expiring"] { --status-color: #f39c12; --status-text: #8a5a00; }
+.domain-card[data-status="expired"] { --status-color: #e74c3c; --status-text: #b02a1c; }
+.domain-card[data-status="permanent"] { --status-color: #27ae60; --status-text: #177a43; }
+.domain-card[data-status="unknown"] { --status-color: #95a5a6; --status-text: #566366; }
+html[data-theme="dark"] .domain-card[data-status="normal"] { --status-color: #3ddc84; --status-text: #5ce89b; }
+html[data-theme="dark"] .domain-card[data-status="expiring"] { --status-color: #ffb547; --status-text: #ffc978; }
+html[data-theme="dark"] .domain-card[data-status="expired"] { --status-color: #ff6b5a; --status-text: #ff9385; }
+html[data-theme="dark"] .domain-card[data-status="permanent"] { --status-color: #34d17a; --status-text: #5ce89b; }
+html[data-theme="dark"] .domain-card[data-status="unknown"] { --status-color: #a3b1b3; --status-text: #c2cbcd; }
 
 html[data-density="compact"] .domain-card { padding: 12px 14px; }
 html[data-density="compact"] .domain-grid { gap: 12px; }
@@ -796,7 +831,7 @@ html[data-density="compact"] .summary-card p { font-size: 1.6rem; }
     transition: background-color 0.2s, color 0.2s;
 }
 .settings-tab:hover { background: var(--hover-bg); color: var(--primary); }
-.settings-tab.active { background: var(--primary); color: #fff; }
+.settings-tab.active { background: var(--primary); color: var(--on-primary); }
 .settings-body { max-height: min(58vh, 520px); overflow-y: auto; padding-right: 4px; }
 .settings-panel { display: none; }
 .settings-panel.active { display: block; }
@@ -883,9 +918,9 @@ html[data-density="compact"] .summary-card p { font-size: 1.6rem; }
 .settings-reset { background: transparent; color: var(--text-secondary); }
 .settings-reset:hover { color: var(--danger); }
 .settings-cancel { background: var(--hover-bg); color: var(--text-color); }
-.settings-save { background: var(--primary); color: #fff; }
+.settings-save { background: var(--primary); color: var(--on-primary); }
 .settings-save:hover { background: var(--primary-hover); }
-.settings-btn { background-color: var(--primary); color: #fff; }
+.settings-btn { background-color: var(--primary); color: var(--on-primary); }
 .settings-btn:hover { background-color: var(--primary-hover); }
 
 /* 开关 */

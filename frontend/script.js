@@ -152,9 +152,11 @@ function applyPrefs() {
     root.style.setProperty('--panel-bg', dark ? 'rgba(30,35,42,.95)' : 'rgba(255,255,255,.92)');
     root.style.setProperty('--input-bg', dark ? '#1c2128' : '#ffffff');
     root.style.setProperty('--hover-bg', dark ? 'rgba(255,255,255,.08)' : '#e8f0fe');
-    const rgb = hexToRgb(prefs.accent) || [24, 109, 179];
-    root.style.setProperty('--primary', prefs.accent);
-    root.style.setProperty('--primary-hover', shadeHex(prefs.accent, -0.25));
+    // 深色背景上提亮品牌色，避免默认深蓝标题与按钮文字发暗
+    const accent = dark ? shadeHex(prefs.accent, 0.38) : prefs.accent;
+    const rgb = hexToRgb(accent) || [24, 109, 179];
+    root.style.setProperty('--primary', accent);
+    root.style.setProperty('--primary-hover', shadeHex(accent, dark ? 0.15 : -0.25));
     root.style.setProperty('--primary-bg-light', 'rgba(' + rgb.join(',') + ',.2)');
     root.style.setProperty('--primary-border', 'rgba(' + rgb.join(',') + ',.35)');
     applyCustomCss();
@@ -453,34 +455,34 @@ function calculateExpirationDate() {
 // 获取域名状态信息
 function getDomainStatus(expirationDateStr, isPermanent) {
     if (isPermanent === true) {
-        return { statusText: '永久', statusColor: '#27ae60', daysRemaining: 'N/A' };
+        return { statusText: '永久', status: 'permanent', daysRemaining: 'N/A' };
     }
     
     if (!expirationDateStr) {
-        return { statusText: '信息缺失', statusColor: '#95a5a6', daysRemaining: 'N/A' };
+        return { statusText: '信息缺失', status: 'unknown', daysRemaining: 'N/A' };
     }
     
     const now = new Date();
     const todayUTC = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
     const expirationTime = Date.parse(expirationDateStr);
     if (isNaN(expirationTime)) {
-        return { statusText: '日期格式错误', statusColor: '#95a5a6', daysRemaining: 'N/A' };
+        return { statusText: '日期格式错误', status: 'unknown', daysRemaining: 'N/A' };
     }
     
     const timeDiff = expirationTime - todayUTC;
     const daysRemaining = Math.ceil(timeDiff / (1000 * 60 * 60 * 24));
     let statusText = '正常';
-    let statusColor = '#2ecc71';
+    let status = 'normal';
 
     if (daysRemaining <= 0) {
         statusText = '已到期';
-        statusColor = '#e74c3c';
+        status = 'expired';
     } else if (daysRemaining <= (Number(prefs.alertDays) || globalConfig.daysThreshold)) {
         statusText = '将到期';
-        statusColor = '#f39c12';
+        status = 'expiring';
     }
 
-    return { statusText, statusColor, daysRemaining };
+    return { statusText, status, daysRemaining };
 }
 
 // 07-modal.js — 精美模态提示框（替代 browser alert/confirm）
@@ -909,23 +911,23 @@ function renderSummary(domainsList) {
     const usableCount = normalCount + expiringCount;
 
     summaryEl.innerHTML = \`
-        <div class="summary-card \${currentStatusFilter === '全部' ? 'active' : ''}" style="--color: #186db3;" data-filter="全部">
+        <div class="summary-card \${currentStatusFilter === '全部' ? 'active' : ''}" data-filter="全部">
             <h3><i class="fa fa-list-ol"></i> 全部</h3>
             <p>\${total}</p>
         </div>
-        <div class="summary-card \${currentStatusFilter === '正常' ? 'active' : ''}" style="--color: #1dab58;" data-filter="正常">
+        <div class="summary-card \${currentStatusFilter === '正常' ? 'active' : ''}" data-filter="正常">
             <h3><i class="fa fa-check"></i> 正常</h3>
             <p>\${usableCount}</p>
         </div>
-        <div class="summary-card \${currentStatusFilter === '将到期' ? 'active' : ''}" style="--color: #f39c12;" data-filter="将到期">
+        <div class="summary-card \${currentStatusFilter === '将到期' ? 'active' : ''}" data-filter="将到期">
             <h3><i class="fa fa-exclamation-triangle"></i> 将到期</h3>
             <p>\${expiringCount}</p>
         </div>
-        <div class="summary-card \${currentStatusFilter === '已到期' ? 'active' : ''}" style="--color: #e74c3c;" data-filter="已到期">
+        <div class="summary-card \${currentStatusFilter === '已到期' ? 'active' : ''}" data-filter="已到期">
             <h3><i class="fa fa-times"></i> 已到期</h3>
             <p>\${expiredCount}</p>
         </div>
-        <div class="summary-card \${currentStatusFilter === '永久' ? 'active' : ''}" style="--color: #27ae60;" data-filter="永久">
+        <div class="summary-card \${currentStatusFilter === '永久' ? 'active' : ''}" data-filter="永久">
             <h3><i class="fa fa-infinity"></i> 永久</h3>
             <p>\${permanentCount}</p>
         </div>
@@ -973,7 +975,7 @@ function renderGroupTabs() {
 // 生成单个域名卡片的 HTML
 function createDomainCard(info) {
     const isPermanent = info.isPermanent || false;
-    const { statusText, statusColor, daysRemaining } = getDomainStatus(info.expirationDate, isPermanent);
+    const { statusText, status, daysRemaining } = getDomainStatus(info.expirationDate, isPermanent);
     const registrationDate = new Date(info.registrationDate);
     const expirationDate = new Date(info.expirationDate);
     const today = new Date();
@@ -987,7 +989,7 @@ function createDomainCard(info) {
     let permanentBadge = '';
 
     if (isPermanent) {
-        permanentBadge = '<span class="card-permanent-badge" style="background-color: ' + statusColor + '"><i class="fa fa-infinity"></i> 永久</span>';
+        permanentBadge = '<span class="card-permanent-badge"><i class="fa fa-infinity"></i> 永久</span>';
         remainingText = '永久';
         elapsedText = 'N/A';
         progressPercentText = '永久';
@@ -1020,9 +1022,8 @@ function createDomainCard(info) {
             </div>
         </div>\`;
 
-    let borderColor = statusColor;
     var html = '';
-    html += '<div class="domain-card" style="--status-color: ' + statusColor + '; --border-color: ' + borderColor + '">';
+    html += '<div class="domain-card" data-status="' + status + '">';
     html += '<div class="card-header">';
     html += '<span class="card-domain" data-domain="' + info.domain + '" title="点击即可复制">' + info.domain + '</span>';
     html += '<div class="card-header-right">';
@@ -1036,7 +1037,7 @@ function createDomainCard(info) {
     html += '<p><strong><i class="fa fa-user"></i> 注册账号： </strong> ' + (info.registerAccount || 'N/A') + '</p>';
     html += '<p><strong><i class="fa fa-calendar"></i> 注册时间： </strong> ' + (info.registrationDate || 'N/A') + '</p>';
     if (isPermanent) {
-        html += '<p><strong><i class="fa fa-calendar"></i> 到期时间： </strong> <span style="color: ' + statusColor + '; font-weight: bold;">永久</span></p>';
+        html += '<p><strong><i class="fa fa-calendar"></i> 到期时间： </strong> <span class="status-text-strong">永久</span></p>';
     } else {
         html += '<p><strong><i class="fa fa-calendar"></i> 到期时间： </strong> ' + (info.expirationDate || 'N/A') + '</p>';
     }
@@ -1047,8 +1048,8 @@ function createDomainCard(info) {
         html += '<div class="progress-bar-container"><div class="progress-bar" style="width: ' + progressPercentage + '%;"></div><span class="progress-percent-display">' + progressPercentText + '</span></div>';
         html += '<div class="progress-text">已使用 ' + elapsedText + ' | 剩余 ' + remainingText + '</div>';
     } else {
-        html += '<div class="progress-bar-container"><div class="progress-bar" style="width: 100%; background-color: ' + statusColor + ';"></div><span class="progress-percent-display" style="color: white;">永久</span></div>';
-        html += '<div class="progress-text" style="color: ' + statusColor + '; font-weight: bold;"><i class="fa fa-infinity"></i> 永久域名</div>';
+        html += '<div class="progress-bar-container"><div class="progress-bar" style="width: 100%;"></div><span class="progress-percent-display">永久</span></div>';
+        html += '<div class="progress-text progress-text-permanent"><i class="fa fa-infinity"></i> 永久域名</div>';
     }
     html += actionsHTML;
     html += '</div></div>';
