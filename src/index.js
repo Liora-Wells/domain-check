@@ -1,9 +1,10 @@
 // src/index.js
 
 // 导入所有动态逻辑模块
-import { getConfig } from './utils.js';
+import { getConfig, getSiteSettings } from './utils.js';
 import { HTML_TEMPLATE } from '../frontend/index.js';
 import { onRequest as configApi } from './api/config.js';
+import { onRequest as settingsApi } from './api/settings.js';
 import { onRequest as domainsApi } from './api/domains.js';
 import { onRequest as whoisApi } from './api/whois.js';
 import { checkDomainsScheduled } from './cron.js';
@@ -111,13 +112,15 @@ export default {
         // 处理 API 路由
         if (pathname.startsWith('/api/')) {
             const context = { request, env, ctx, next: () => {} };
+            if (url.pathname === '/api/settings') { return settingsApi(context); }
             if (url.pathname === '/api/domains') { return domainsApi(context); }
             return new Response('API Not Found', { status: 404 });
         }
  
         // 处理根目录请求
         if (pathname === '/') {
-            return new Response(HTML_TEMPLATE(config.siteName, config.siteIcon, config.bgimgURL, config.githubURL, config.blogURL, config.blogName), {
+            const site = await getSiteSettings(env);
+            return new Response(HTML_TEMPLATE(site.siteName, site.siteIcon, site.bgimgURL, site.githubURL, site.blogURL, site.blogName), {
                 headers: { 
                     'Content-Type': 'text/html;charset=UTF-8',
                     'Cache-Control': 'no-cache, no-store, must-revalidate'

@@ -18,6 +18,8 @@ https://your-domain-check.workers.dev
 
 ## GET /api/config —— 获取项目全局配置
 
+> 站点名称、图标、背景图与页脚链接若已在面板「站点设置」中保存，将优先返回 KV 中的值，其次才是环境变量默认值。该接口返回 `Cache-Control: no-store`，修改后刷新即生效。
+
 - 请求示例（无需鉴权）
 
 ```bash
@@ -37,6 +39,49 @@ curl -X GET https://your-domain-check.workers.dev/api/config
   "days": 30
 }
 ```
+
+## GET /api/settings —— 获取站点设置
+
+- 请求示例（需要鉴权）
+
+```bash
+curl -X GET https://your-domain-check.workers.dev/api/settings \
+     -H "Cookie: auth=<PASSWORD>"
+```
+
+- 返回示例
+
+```json
+{
+  "siteName": "域名到期监控",
+  "siteIcon": "https://pan.811520.xyz/icon/domain-check.png",
+  "bgimgURL": "https://pan.811520.xyz/icon/bg_light.webp",
+  "githubURL": "https://github.com/yutian81/domain-check",
+  "blogURL": "https://blog.notett.com",
+  "blogName": "QingYun Blog"
+}
+```
+
+## PUT /api/settings —— 保存站点设置
+
+- 请求示例（需要鉴权，请求体为 JSON）
+
+```bash
+curl -X PUT https://your-domain-check.workers.dev/api/settings \
+     -H "Cookie: auth=<PASSWORD>" \
+     -H "Content-Type: application/json" \
+     -d '{
+       "siteName": "我的域名面板",
+       "siteIcon": "https://example.com/icon.png",
+       "bgimgURL": "https://example.com/bg.webp",
+       "githubURL": "https://github.com/example",
+       "blogURL": "https://blog.example.com",
+       "blogName": "Example Blog"
+     }'
+```
+
+- 字段约束：6 个字段均必填；`siteName`、`blogName` 最长 40 个字符；4 个链接必须是 http(s) 地址
+- 成功返回保存后的设置对象；字段非法返回 `400` 与 `{ "error": "..." }`
 
 ## GET 或 POST /cron —— 手动检查域名到期情况
 

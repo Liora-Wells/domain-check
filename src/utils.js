@@ -101,6 +101,66 @@ export function escapeHtml(value) {
         .replace(/"/g, '&quot;');
 }
 
+// 站点级个性化设置：KV 键与文本长度上限
+const SITE_SETTINGS_KEY = 'SITE_SETTINGS';
+const SITE_TEXT_LIMITS = { siteName: 40, blogName: 40 };
+
+// 读取站点设置：KV 优先，缺失/非法字段回退环境变量默认值
+export async function getSiteSettings(env) {
+    const defaults = getConfig(env);
+    const result = {
+        siteName: defaults.siteName,
+        siteIcon: defaults.siteIcon,
+        bgimgURL: defaults.bgimgURL,
+        githubURL: defaults.githubURL,
+        blogURL: defaults.blogURL,
+        blogName: defaults.blogName,
+    };
+    if (!env.DOMAIN_KV) return result;
+    let stored = null;
+    try {
+        stored = await env.DOMAIN_KV.get(SITE_SETTINGS_KEY, { type: 'json' });
+    } catch (error) {
+        console.error('读取站点设置失败:', error);
+        return result;
+    }
+    if (!stored || typeof stored !== 'object') return result;
+    Object.keys(SITE_TEXT_LIMITS).forEach((key) => {
+        const value = String(stored[key] ?? '').trim();
+        if (value && value.length <= SITE_TEXT_LIMITS[key]) result[key] = value;
+    });
+    ['siteIcon', 'bgimgURL', 'githubURL', 'blogURL'].forEach((key) => {
+        const value = String(stored[key] ?? '').trim();
+        if (isValidHttpUrl(value)) result[key] = value;
+    });
+    return result;
+}
+
+// 校验前端提交的站点设置，返回 { settings } 或 { error }
+export function normalizeSiteSettings(input) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+        return { error: '请求体必须是 JSON 对象' };
+    }
+    const settings = {
+        siteName: String(input.siteName ?? '').trim(),
+        siteIcon: String(input.siteIcon ?? '').trim(),
+        bgimgURL: String(input.bgimgURL ?? '').trim(),
+        githubURL: String(input.githubURL ?? '').trim(),
+        blogURL: String(input.blogURL ?? '').trim(),
+        blogName: String(input.blogName ?? '').trim(),
+    };
+    for (const key of ['siteName', 'blogName']) {
+        if (!settings[key]) return { error: key + ' 不能为空' };
+        if (settings[key].length > SITE_TEXT_LIMITS[key]) {
+            return { error: key + ' 最长 ' + SITE_TEXT_LIMITS[key] + ' 个字符' };
+        }
+    }
+    for (const key of ['siteIcon', 'bgimgURL', 'githubURL', 'blogURL']) {
+        if (!isValidHttpUrl(settings[key])) return { error: key + ' 必须是 http(s) 地址' };
+    }
+    return { settings };
+}
+
 // 判断是否为一级域名（返回布尔值）
 export function isPrimaryDomain(domain) {
     const parts = domain.split('.');

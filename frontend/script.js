@@ -1,9 +1,376 @@
 export const HTML_JS = `
+// 00-prefs.js — 本地个性化偏好（localStorage）
+const PREFS_KEY = 'dc_prefs_v1';
+const SITE_BG_CACHE_KEY = 'dc_site_bg';
+const DEFAULT_BG = 'https://pan.811520.xyz/icon/bg_light.webp';
+const DEFAULT_PREFS = {
+    theme: 'light',
+    accent: '#186db3',
+    fontSize: 16,
+    density: 'comfortable',
+    cardOpacity: 30,
+    blur: true,
+    bgMode: 'default',
+    bgColor: '#e9eceb',
+    bgImage: '',
+    overlay: 30,
+    pageSize: 12,
+    sortBy: 'expiry',
+    defaultGroup: '全部',
+    alertDays: 30,
+    showSummary: true,
+    showPermanent: true,
+    customCss: ''
+};
+let prefs = Object.assign({}, DEFAULT_PREFS);
+
+function loadPrefs() {
+    let raw = {};
+    try { raw = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; } catch (e) { raw = {}; }
+    prefs = Object.assign({}, DEFAULT_PREFS, raw);
+    prefs.pageSize = [12, 24, 48, 96].indexOf(Number(prefs.pageSize)) >= 0 ? Number(prefs.pageSize) : 12;
+    prefs.fontSize = Math.min(18, Math.max(13, Number(prefs.fontSize) || 16));
+    prefs.cardOpacity = Math.min(100, Math.max(30, Number(prefs.cardOpacity) || 30));
+    prefs.overlay = Math.min(80, Math.max(0, Number(prefs.overlay) || 0));
+    prefs.alertDays = Math.min(365, Math.max(1, Number(prefs.alertDays) || 30));
+    if (!/^#[0-9a-fA-F]{6}$/.test(prefs.accent || '')) prefs.accent = DEFAULT_PREFS.accent;
+    if (!/^#[0-9a-fA-F]{6}$/.test(prefs.bgColor || '')) prefs.bgColor = DEFAULT_PREFS.bgColor;
+    if (['light', 'dark', 'system'].indexOf(prefs.theme) < 0) prefs.theme = 'light';
+    if (['default', 'color', 'image'].indexOf(prefs.bgMode) < 0) prefs.bgMode = 'default';
+    if (prefs.density !== 'compact') prefs.density = 'comfortable';
+    prefs.blur = prefs.blur !== false;
+    prefs.showSummary = prefs.showSummary !== false;
+    prefs.showPermanent = prefs.showPermanent !== false;
+    prefs.sortBy = ['expiry', 'domain', 'system'].indexOf(prefs.sortBy) >= 0 ? prefs.sortBy : 'expiry';
+    prefs.defaultGroup = prefs.defaultGroup || '全部';
+    prefs.customCss = String(prefs.customCss || '');
+    ITEMS_PER_PAGE = prefs.pageSize;
+}
+
+function savePrefs(next) {
+    prefs = Object.assign({}, DEFAULT_PREFS, prefs, next || {});
+    prefs.pageSize = [12, 24, 48, 96].indexOf(Number(prefs.pageSize)) >= 0 ? Number(prefs.pageSize) : 12;
+    prefs.fontSize = Math.min(18, Math.max(13, Number(prefs.fontSize) || 16));
+    prefs.cardOpacity = Math.min(100, Math.max(30, Number(prefs.cardOpacity) || 30));
+    prefs.overlay = Math.min(80, Math.max(0, Number(prefs.overlay) || 0));
+    prefs.alertDays = Math.min(365, Math.max(1, Number(prefs.alertDays) || 30));
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) { }
+    ITEMS_PER_PAGE = prefs.pageSize;
+}
+
+function resolveTheme() {
+    if (prefs.theme === 'system' && window.matchMedia) {
+        return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    return prefs.theme === 'dark' ? 'dark' : 'light';
+}
+
+function hexToRgb(hex) {
+    let h = String(hex || '').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+
+function shadeHex(hex, p) {
+    const c = hexToRgb(hex);
+    if (!c) return hex;
+    const f = (v) => {
+        const n = Math.round(v);
+        return ('0' + Math.max(0, Math.min(255, n)).toString(16)).slice(-2);
+    };
+    return '#' + f(c[0] + (255 - c[0]) * p) + f(c[1] + (255 - c[1]) * p) + f(c[2] + (255 - c[2]) * p);
+}
+
+function luminance(hex) {
+    const c = hexToRgb(hex);
+    return c ? (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255 : 0.9;
+}
+
+function getSiteBg() {
+    try { return localStorage.getItem(SITE_BG_CACHE_KEY) || DEFAULT_BG; } catch (e) { return DEFAULT_BG; }
+}
+
+function setSiteBg(url) {
+    try {
+        if (url && /^https?:\/\//.test(url)) localStorage.setItem(SITE_BG_CACHE_KEY, url);
+    } catch (e) { }
+}
+
+function applyCustomCss() {
+    let el = document.getElementById('dcCustomCss');
+    if (!el) {
+        el = document.createElement('style');
+        el.id = 'dcCustomCss';
+        document.head.appendChild(el);
+    }
+    el.textContent = prefs.customCss || '';
+}
+
+function applyPrefs() {
+    const root = document.documentElement;
+    const theme = resolveTheme();
+    const dark = theme === 'dark';
+    root.dataset.theme = theme;
+    root.dataset.density = prefs.density;
+    root.dataset.bgMode = prefs.bgMode;
+    root.dataset.blur = prefs.blur ? 'on' : 'off';
+    root.style.fontSize = prefs.fontSize + 'px';
+
+    const bgColor = prefs.bgMode === 'color' ? prefs.bgColor : (dark ? '#14171b' : '#e9eceb');
+    let img = '';
+    if (prefs.bgMode === 'image') img = prefs.bgImage || '';
+    else if (prefs.bgMode === 'default') img = getSiteBg();
+    img = String(img).replace(/["']/g, '');
+    root.style.setProperty('--bg-image', img ? 'url("' + img + '")' : 'none');
+    root.style.setProperty('--bg-color', bgColor);
+    const ov = prefs.bgMode === 'color' ? 0 : prefs.overlay / 100;
+    root.style.setProperty('--bg-overlay', ov > 0 ? (dark ? 'rgba(0,0,0,' + ov + ')' : 'rgba(255,255,255,' + ov + ')') : 'transparent');
+
+    let headerText = '';
+    let headerShadow = '';
+    if (img) {
+        headerText = '#ffffff';
+        headerShadow = '2px 2px 4px rgba(0,0,0,.6)';
+    } else {
+        const darkBase = luminance(bgColor) < 0.55;
+        headerText = darkBase ? '#f5f7fa' : '#1f2d3d';
+        headerShadow = darkBase ? '1px 1px 3px rgba(0,0,0,.5)' : 'none';
+    }
+    if (dark) {
+        headerText = '#f2f4f7';
+        if (headerShadow === 'none') headerShadow = '1px 1px 3px rgba(0,0,0,.5)';
+    }
+    root.style.setProperty('--header-text', headerText);
+    root.style.setProperty('--header-shadow', headerShadow);
+
+    const op = prefs.cardOpacity / 100;
+    const cardBase = dark ? '28,32,38' : '255,255,255';
+    const cardA = dark ? Math.max(op, 0.55) : op;
+    root.style.setProperty('--card-bg', 'rgba(' + cardBase + ',' + cardA.toFixed(2) + ')');
+    root.style.setProperty('--card-blur', prefs.blur ? 'blur(10px)' : 'none');
+    root.style.setProperty('--panel-bg', dark ? 'rgba(30,35,42,.95)' : 'rgba(255,255,255,.92)');
+    root.style.setProperty('--input-bg', dark ? '#1c2128' : '#ffffff');
+    root.style.setProperty('--hover-bg', dark ? 'rgba(255,255,255,.08)' : '#e8f0fe');
+    const rgb = hexToRgb(prefs.accent) || [24, 109, 179];
+    root.style.setProperty('--primary', prefs.accent);
+    root.style.setProperty('--primary-hover', shadeHex(prefs.accent, -0.25));
+    root.style.setProperty('--primary-bg-light', 'rgba(' + rgb.join(',') + ',.2)');
+    root.style.setProperty('--primary-border', 'rgba(' + rgb.join(',') + ',.35)');
+    applyCustomCss();
+
+    const summaryEl = document.getElementById('summary');
+    if (summaryEl) summaryEl.style.display = prefs.showSummary ? '' : 'none';
+}
+
+function markSwatch(wrap, color) {
+    if (!wrap) return;
+    wrap.querySelectorAll('.swatch').forEach((sw) => {
+        sw.classList.toggle('active', String(sw.dataset.color).toLowerCase() === String(color).toLowerCase());
+    });
+}
+
+// 07-settings.js — 个性化设置面板
+function fillSettingsForm() {
+    const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (el.type === 'checkbox') el.checked = !!val;
+        else el.value = val;
+    };
+    const text = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+    };
+    setVal('setTheme', prefs.theme);
+    setVal('setAccent', prefs.accent);
+    setVal('setFontSize', prefs.fontSize);
+    setVal('setDensity', prefs.density);
+    setVal('setCardOpacity', prefs.cardOpacity);
+    setVal('setBlur', prefs.blur);
+    setVal('setCustomCss', prefs.customCss);
+    setVal('setBgMode', prefs.bgMode);
+    setVal('setBgColor', prefs.bgColor);
+    setVal('setBgImage', prefs.bgImage);
+    setVal('setOverlay', prefs.overlay);
+    setVal('setPageSize', prefs.pageSize);
+    setVal('setSortBy', prefs.sortBy);
+    setVal('setDefaultGroup', prefs.defaultGroup);
+    setVal('setAlertDays', prefs.alertDays);
+    setVal('setShowSummary', prefs.showSummary);
+    setVal('setShowPermanent', prefs.showPermanent);
+    text('setFontSizeValue', prefs.fontSize + 'px');
+    text('setCardOpacityValue', prefs.cardOpacity + '%');
+    text('setOverlayValue', prefs.overlay + '%');
+    markSwatch(document.getElementById('setAccentSwatches'), prefs.accent);
+    markSwatch(document.getElementById('setBgColorSwatches'), prefs.bgColor);
+    setVal('setSiteName', globalConfig.siteName || '');
+    setVal('setSiteIcon', globalConfig.siteIcon || '');
+    setVal('setSiteBgimg', globalConfig.bgimgURL || '');
+    setVal('setSiteGithub', globalConfig.githubURL || '');
+    setVal('setSiteBlog', globalConfig.blogURL || '');
+    setVal('setSiteBlogName', globalConfig.blogName || '');
+}
+
+function readSettingsForm() {
+    const val = (id) => {
+        const el = document.getElementById(id);
+        return el ? String(el.value || '').trim() : '';
+    };
+    const checked = (id) => {
+        const el = document.getElementById(id);
+        return el ? !!el.checked : false;
+    };
+    return {
+        prefs: {
+            theme: val('setTheme') || 'light',
+            accent: val('setAccent') || DEFAULT_PREFS.accent,
+            fontSize: Number(val('setFontSize')) || 16,
+            density: val('setDensity') === 'compact' ? 'compact' : 'comfortable',
+            cardOpacity: Number(val('setCardOpacity')) || 30,
+            blur: checked('setBlur'),
+            bgMode: val('setBgMode') || 'default',
+            bgColor: val('setBgColor') || DEFAULT_PREFS.bgColor,
+            bgImage: val('setBgImage'),
+            overlay: Number(val('setOverlay')) || 0,
+            pageSize: Number(val('setPageSize')) || 12,
+            sortBy: val('setSortBy') || 'expiry',
+            defaultGroup: val('setDefaultGroup') || '全部',
+            alertDays: Number(val('setAlertDays')) || 30,
+            showSummary: checked('setShowSummary'),
+            showPermanent: checked('setShowPermanent'),
+            customCss: val('setCustomCss')
+        },
+        site: {
+            siteName: val('setSiteName'),
+            siteIcon: val('setSiteIcon'),
+            bgimgURL: val('setSiteBgimg'),
+            githubURL: val('setSiteGithub'),
+            blogURL: val('setSiteBlog'),
+            blogName: val('setSiteBlogName')
+        }
+    };
+}
+
+function openSettings() {
+    fillSettingsForm();
+    const modal = document.getElementById('settingsModal');
+    if (modal) modal.style.display = 'block';
+}
+
+function closeSettings() {
+    const modal = document.getElementById('settingsModal');
+    if (modal) modal.style.display = 'none';
+}
+
+async function resetSettings() {
+    if (!(await showConfirm('恢复默认设置？本地偏好将被清空，页面会刷新。'))) return;
+    try {
+        localStorage.removeItem(PREFS_KEY);
+        localStorage.removeItem(SITE_BG_CACHE_KEY);
+    } catch (e) { }
+    window.location.reload();
+}
+
+async function saveSettingsFromForm() {
+    const form = readSettingsForm();
+    let siteChanged = false;
+    ['siteName', 'siteIcon', 'bgimgURL', 'githubURL', 'blogURL', 'blogName'].forEach((key) => {
+        if ((form.site[key] || '') !== String(globalConfig[key] || '')) siteChanged = true;
+    });
+    savePrefs(form.prefs);
+    applyPrefs();
+    if (IS_ADMIN && siteChanged) {
+        try {
+            const res = await fetch('/api/settings', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(form.site)
+            });
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.error || '站点设置保存失败');
+            }
+            showSuccess('设置已保存，正在刷新页面…');
+            setTimeout(() => window.location.reload(), 800);
+            return;
+        } catch (e) {
+            showError('保存失败: ' + e.message);
+            return;
+        }
+    }
+    closeSettings();
+    allDomains = sortDomains(allDomains);
+    currentPage = 1;
+    applyFiltersAndSearch();
+    showSuccess('设置已保存');
+}
+
+function initSettingsUI() {
+    const modal = document.getElementById('settingsModal');
+    if (!modal) return;
+    const btn = document.getElementById('settingsBtn');
+    if (btn) btn.addEventListener('click', openSettings);
+    const closeBtn = document.getElementById('settingsCloseBtn');
+    if (closeBtn) closeBtn.addEventListener('click', closeSettings);
+    const cancelBtn = document.getElementById('settingsCancelBtn');
+    if (cancelBtn) cancelBtn.addEventListener('click', closeSettings);
+    const saveBtn = document.getElementById('settingsSaveBtn');
+    if (saveBtn) saveBtn.addEventListener('click', saveSettingsFromForm);
+    const resetBtn = document.getElementById('settingsResetBtn');
+    if (resetBtn) resetBtn.addEventListener('click', resetSettings);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeSettings(); });
+
+    const tabs = modal.querySelectorAll('.settings-tab');
+    tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+            tabs.forEach((t) => t.classList.remove('active'));
+            tab.classList.add('active');
+            modal.querySelectorAll('.settings-panel').forEach((p) => {
+                p.classList.toggle('active', p.dataset.panel === tab.dataset.panel);
+            });
+        });
+    });
+    if (!IS_ADMIN) {
+        const siteTab = modal.querySelector('.settings-tab[data-panel="site"]');
+        if (siteTab) siteTab.style.display = 'none';
+    }
+
+    [['setAccentSwatches', 'setAccent'], ['setBgColorSwatches', 'setBgColor']].forEach((pair) => {
+        const wrap = document.getElementById(pair[0]);
+        const input = document.getElementById(pair[1]);
+        if (!wrap || !input) return;
+        wrap.querySelectorAll('.swatch').forEach((sw) => {
+            sw.addEventListener('click', () => {
+                input.value = sw.dataset.color;
+                markSwatch(wrap, sw.dataset.color);
+            });
+        });
+        input.addEventListener('input', () => markSwatch(wrap, input.value));
+    });
+
+    [['setFontSize', 'setFontSizeValue', 'px'], ['setCardOpacity', 'setCardOpacityValue', '%'], ['setOverlay', 'setOverlayValue', '%']].forEach((pair) => {
+        const el = document.getElementById(pair[0]);
+        if (!el) return;
+        el.addEventListener('input', () => {
+            const out = document.getElementById(pair[1]);
+            if (out) out.textContent = el.value + pair[2];
+        });
+    });
+
+    if (window.matchMedia) {
+        const mq = window.matchMedia('(prefers-color-scheme: dark)');
+        const onChange = () => { if (prefs.theme === 'system') applyPrefs(); };
+        if (mq.addEventListener) mq.addEventListener('change', onChange);
+        else if (mq.addListener) mq.addListener(onChange);
+    }
+}
+
 // 00-config.js — 常量和全局变量
 
 const DOMAINS_API = '/api/domains';
 const CONFIG_API = '/api/config';
-const ITEMS_PER_PAGE = 12; // 每页12个域名信息卡
+let ITEMS_PER_PAGE = 12; // 每页条数，可由个性化设置覆盖
 let allDomains = []; // 存储所有域名数据
 let currentFilteredDomains = []; // 存储当前过滤和搜索后的数据
 let currentPage = 1; // 默认显示第一页
@@ -108,7 +475,7 @@ function getDomainStatus(expirationDateStr, isPermanent) {
     if (daysRemaining <= 0) {
         statusText = '已到期';
         statusColor = '#e74c3c';
-    } else if (daysRemaining <= globalConfig.daysThreshold) {
+    } else if (daysRemaining <= (Number(prefs.alertDays) || globalConfig.daysThreshold)) {
         statusText = '将到期';
         statusColor = '#f39c12';
     }
@@ -342,10 +709,18 @@ async function batchDeleteDomains(domains) {
 }
 // 域名排序逻辑
 function sortDomains(domains) {
+    const mode = prefs.sortBy || 'expiry';
     return domains.sort((a, b) => {
         if (lastOperatedDomain) {
             if (a.domain === lastOperatedDomain) return -1;
             if (b.domain === lastOperatedDomain) return 1;
+        }
+        if (mode === 'domain') { return a.domain.localeCompare(b.domain); }
+        if (mode === 'system') {
+            const sa = a.system || '';
+            const sb = b.system || '';
+            if (sa !== sb) return sa.localeCompare(sb);
+            return a.domain.localeCompare(b.domain);
         }
         const isPermanentA = a.isPermanent || false;
         const isPermanentB = b.isPermanent || false;
@@ -376,7 +751,12 @@ function sortDomains(domains) {
 function resetFiltersAndRender() {
     lastOperatedDomain = null;
     currentStatusFilter = '';
-    currentGroup = '全部';
+    // 默认分组可能已被删除：不在当前分组集合里时回退到「全部」，避免列表空白
+    const preferredGroup = prefs.defaultGroup || '全部';
+    const availableGroups = new Set(['全部', '一级域名', '二级域名', '未分组', '永久域名']);
+    allDomains.forEach(d => (d.groups || '').split(',').map(g => g.trim()).filter(Boolean).forEach(g => availableGroups.add(g)));
+    currentGroup = availableGroups.has(preferredGroup) ? preferredGroup : '全部';
+    currentPage = 1;
     renderGroupTabs();
     applyFiltersAndSearch();
 }
@@ -502,6 +882,8 @@ async function deleteDomain(domain) {
 function renderSummary(domainsList) {
     const summaryEl = document.getElementById('summary');
     if (!summaryEl) return;
+    if (!prefs.showSummary) { summaryEl.style.display = 'none'; return; }
+    summaryEl.style.display = '';
 
     const total = domainsList.length;
     let normalCount = 0;
@@ -676,12 +1058,13 @@ function createDomainCard(info) {
 // 渲染当前页的域名卡片
 function renderDomainCards() {
     const listEl = document.getElementById('domainList');
-    const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    const end = start + ITEMS_PER_PAGE;
+    const pageSize = Math.max(1, Number(prefs.pageSize) || ITEMS_PER_PAGE);
+    const start = (currentPage - 1) * pageSize;
+    const end = start + pageSize;
     const domainsToRender = currentFilteredDomains.slice(start, end);
 
     if (domainsToRender.length === 0) {
-        listEl.innerHTML = '<p style="text-align: center; font-size: 1rem; color: #555;">没有符合条件的域名记录</p>';
+        listEl.innerHTML = '<p style="text-align: center; font-size: 1rem; color: var(--text-secondary);">没有符合条件的域名记录</p>';
     } else {
         listEl.innerHTML = domainsToRender.map(createDomainCard).join('');
     }
@@ -738,7 +1121,8 @@ function renderDomainCards() {
 // 渲染分页控件
 function renderPagination() {
     const paginationEl = document.getElementById('pagination');
-    const totalPages = Math.ceil(currentFilteredDomains.length / ITEMS_PER_PAGE);
+    const pageSize = Math.max(1, Number(prefs.pageSize) || ITEMS_PER_PAGE);
+    const totalPages = Math.ceil(currentFilteredDomains.length / pageSize);
     if (totalPages <= 1) { paginationEl.innerHTML = ''; return; }
 
     let html = '';
@@ -1175,6 +1559,7 @@ function applyFiltersAndSearch() {
     currentFilteredDomains = domainsForSummary.filter(domain => {
         const isPermanent = domain.isPermanent || false;
         const { statusText } = getDomainStatus(domain.expirationDate, isPermanent);
+        if (!prefs.showPermanent && isPermanent) { return false; }
         if (currentStatusFilter === '' || currentStatusFilter === '全部') { return true; }
         if (isPermanent) {
             if (currentStatusFilter === '永久') { return true; }
@@ -1284,7 +1669,12 @@ function handlePermanentDomainChange(isPermanent) {
 }
 
 window.addEventListener('load', async () => {
+    loadPrefs();
+    applyPrefs();
+    initSettingsUI();
     await fetchConfig();
+    setSiteBg(globalConfig.bgimgURL);
+    applyPrefs();
     await fetchDomains();
 
     if (IS_ADMIN) {
