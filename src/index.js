@@ -1,7 +1,7 @@
 // src/index.js
 
 // 导入所有动态逻辑模块
-import { getConfig, getSiteSettings } from './utils.js';
+import { getConfig, getSiteSettings, escapeHtml } from './utils.js';
 import { HTML_TEMPLATE } from '../frontend/index.js';
 import { onRequest as configApi } from './api/config.js';
 import { onRequest as settingsApi } from './api/settings.js';
@@ -120,7 +120,8 @@ export default {
         // 处理根目录请求
         if (pathname === '/') {
             const site = await getSiteSettings(env);
-            return new Response(HTML_TEMPLATE(site.siteName, site.siteIcon, site.bgimgURL, site.githubURL, site.blogURL, site.blogName), {
+            // 站点信息可来自 KV，写入 HTML 前必须转义，避免管理员误填标签破坏页面
+            return new Response(HTML_TEMPLATE(escapeHtml(site.siteName), escapeHtml(site.siteIcon), site.bgimgURL, escapeHtml(site.githubURL), escapeHtml(site.blogURL), escapeHtml(site.blogName)), {
                 headers: { 
                     'Content-Type': 'text/html;charset=UTF-8',
                     'Cache-Control': 'no-cache, no-store, must-revalidate'

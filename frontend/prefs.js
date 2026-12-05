@@ -28,7 +28,7 @@ export function buildPrefsBootScript() {
         "var siteBg='';try{siteBg=localStorage.getItem(SITE_KEY)||'';}catch(e){}if(!siteBg)siteBg=DEFAULT_BG;",
         "var bgColor=/^#[0-9a-fA-F]{6}$/.test(p.bgColor||'')?p.bgColor:'#e9eceb';",
         "var img='';if(mode==='image'){img=String(p.bgImage||'');}else if(mode==='default'){img=siteBg;}",
-        "img=String(img).replace(/[^\\w.:/?=&#%~-]/g,'');",
+        "img=String(img).replace(/[\"'\\r\\n]/g,'');",
         "if(img){root.style.setProperty('--bg-image','url('+JSON.stringify(img)+')');}else{root.style.setProperty('--bg-image','none');}",
         "root.style.setProperty('--bg-color',mode==='color'?bgColor:(theme==='dark'?'#14171b':'#e9eceb'));",
         "var ov=mode==='color'?0:clamp(p.overlay,0,80)/100;",
