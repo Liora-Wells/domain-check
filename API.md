@@ -59,19 +59,27 @@ curl -X POST https://your-domain-check.workers.dev/cron
 > 未配置 `CRON_TOKEN` 时保持免鉴权行为（即上面的默认用法）。
 > 定时任务（Cloudflare Cron Triggers）不经过 HTTP，不受此项影响。
 
+- 补发参数：`?force=1` 会忽略「今天已提醒」的去重标记，强制重新推送本轮命中的域名。
+
+```bash
+curl -X GET "https://your-domain-check.workers.dev/cron?force=1&token=<CRON_TOKEN>"
+```
+
 - 返回示例
 
 ```json
 {
   "success": true,
-  "message": "已找到 2 个即将到期的域名，Telegram通知已尝试发送。",
+  "message": "2 个域名即将到期，已推送 2 条",
   "expiringCount": 2,
+  "notifiedCount": 2,
   "domains": [
     {
       "domain": "example1.com",
       "expirationDate": "2025-01-01",
       "daysRemaining": 15,
-      // ... 其他域名信息
+      "notified": true,
+      // ... 其他域名信息；未推送时 notified 为 false，reason 说明原因
     },
     // ...
   ]

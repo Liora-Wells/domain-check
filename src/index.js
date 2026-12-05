@@ -68,13 +68,17 @@ export default {
             }
             
             try {
-                const expiringDomains = await checkDomainsScheduled(env); 
+                // force=1 时忽略“今天已提醒”的去重标记，用于手动补发
+                const force = url.searchParams.get('force') === '1';
+                const expiringDomains = await checkDomainsScheduled(env, { force });
+                const notifiedCount = expiringDomains.filter(d => d.notified).length;
                 const responseBody = {
                     success: true,
                     message: expiringDomains.length > 0 
-                             ? `${expiringDomains.length} 个域名即将到期`
+                             ? `${expiringDomains.length} 个域名即将到期，已推送 ${notifiedCount} 条`
                              : "没有即将到期的域名",
                     expiringCount: expiringDomains.length,
+                    notifiedCount,
                     domains: expiringDomains
                 };
                 

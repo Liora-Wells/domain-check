@@ -63,11 +63,27 @@
 |--------|------|--------|------|
 | `DAYS` | 到期提醒天数 | `30` | ❌ |
 | `SITENAME` | 网站名称 | `域名到期监控` | ❌ |
+| `PROJECT_NAME` | 可选，通知里显示的项目名；留空则不显示项目行 | （空） | ❌ |
+| `SITE_URL` | 本项目面板地址，通知里作为「打开管理面板」链接和按钮 | `https://domain.example.com` | ❌ |
+| `ALERT_DAYS` | 提前提醒的天数节点，逗号分隔，只在命中节点时推送 | `30,14,7,3,1,0` | ❌ |
+| `ALERT_EXPIRED_DAYS` | 过期后继续每天提醒的天数，`0` 表示关闭 | `3` | ❌ |
+| `ALERT_DIGEST` | 设为 `true` 时多个域名合并为一条汇总消息 | `false` | ❌ |
 | `ICON` | 网站图标 | `https://example.com/icon.png` | ❌ |
 | `BGIMG` | 背景图片 | `https://example.com/bg.png` | ❌ |
 | `GITHUB_URL` | GitHub 链接 | `https://github.com/yutian81/domain-check` | ❌ |
 | `BLOG_URL` | 博客链接 | `https://blog.notett.com` | ❌ |
 | `BLOG_NAME` | 博客名称 | `QingYun Blog` | ❌ |
+
+### 到期通知
+
+通知模板会带上 `SITE_URL` 生成的管理面板链接与按钮；`PROJECT_NAME` 是可选的，配置后额外显示一行项目名，适合同一个 Telegram 里管理多个部署。只想看面板入口时留空即可。
+
+- 只在 `ALERT_DAYS` 命中的天数推送（默认到期前 30/14/7/3/1/0 天），不再 30 天内每次 Cron 都刷屏。
+- 同一域名同一天最多推送一次（KV 去重），Cron 每天跑两次也不会重复。
+- 默认每个域名一条消息；域名多时设置 `ALERT_DIGEST=true` 合并为一条汇总。
+- 过期后按 `ALERT_EXPIRED_DAYS` 继续提醒，避免过期当天之后静默。
+- 消息里的域名、账号、分组都会做 HTML 转义；注册商地址非法时降级为纯文本，避免 Telegram 拒收。
+- 需要补发时调用 `/cron?force=1`（配置了 `CRON_TOKEN` 时再加 `&token=xxx`）。
 
 ### 防暴力破解与限流
 
