@@ -24,6 +24,40 @@ const DEFAULT_PREFS = {
 };
 let prefs = Object.assign({}, DEFAULT_PREFS);
 
+// 卡片内容可能来自 WHOIS 或用户输入，统一转义后再拼 HTML
+function escapeHtml(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function safeUrl(url) {
+    const value = String(url || '').trim();
+    return value.indexOf('http://') === 0 || value.indexOf('https://') === 0;
+}
+
+// 域名自定义提醒节点：数组或逗号字符串统一成表单展示值
+function formatAlertDays(value) {
+    if (Array.isArray(value)) {
+        return value.map(function (n) { return Number(n); }).filter(function (n) { return n >= 0; }).join(', ');
+    }
+    return String(value == null ? '' : value).trim();
+}
+
+// 前端“将到期”高亮：域名自定义节点的最大值优先，否则用个人偏好/全局阈值
+function resolveHighlightDays(domainAlertDays) {
+    const list = Array.isArray(domainAlertDays)
+        ? domainAlertDays
+        : String(domainAlertDays == null ? '' : domainAlertDays).replace(/，/g, ',').split(',');
+    const days = list.map(function (n) { return Number(String(n).trim()); })
+        .filter(function (n) { return isFinite(n) && n >= 0; });
+    if (days.length > 0) return Math.max.apply(null, days);
+    return Number(prefs.alertDays) || globalConfig.daysThreshold || 30;
+}
+
 function loadPrefs() {
     let raw = {};
     try { raw = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; } catch (e) { raw = {}; }
@@ -453,7 +487,7 @@ function calculateExpirationDate() {
 }
 
 // 获取域名状态信息
-function getDomainStatus(expirationDateStr, isPermanent) {
+function getDomainStatus(expirationDateStr, isPermanent, domainAlertDays) {
     if (isPermanent === true) {
         return { statusText: '永久', status: 'permanent', daysRemaining: 'N/A' };
     }
@@ -477,7 +511,7 @@ function getDomainStatus(expirationDateStr, isPermanent) {
     if (daysRemaining <= 0) {
         statusText = '已到期';
         status = 'expired';
-    } else if (daysRemaining <= (Number(prefs.alertDays) || globalConfig.daysThreshold)) {
+    } else if (daysRemaining <= resolveHighlightDays(domainAlertDays)) {
         statusText = '将到期';
         status = 'expiring';
     }
@@ -726,8 +760,8 @@ function sortDomains(domains) {
         }
         const isPermanentA = a.isPermanent || false;
         const isPermanentB = b.isPermanent || false;
-        const statusA = getDomainStatus(a.expirationDate, isPermanentA).statusText;
-        const statusB = getDomainStatus(b.expirationDate, isPermanentB).statusText;
+        const statusA = getDomainStatus(a.expirationDate, isPermanentA, a.alertDays).statusText;
+        const statusB = getDomainStatus(b.expirationDate, isPermanentB, b.alertDays).statusText;
         const getStatusPriority = (status) => {
             if (status === '已到期') return 1;
             if (status === '将到期') return 2;
@@ -799,6 +833,8 @@ async function submitDomainForm(e) {
         system: document.getElementById('system').value,
         systemURL: document.getElementById('systemURL').value,
         registerAccount: document.getElementById('registerAccount').value,
+        alertDays: document.getElementById('alertDays').value,
+        note: document.getElementById('note').value,
         groups: document.getElementById('groups').value,
         renewalPeriod: document.getElementById('renewalPeriod').value ? parseInt(document.getElementById('renewalPeriod').value) : null,
         renewalUnit: document.getElementById('renewalUnit').value || null,
@@ -896,7 +932,7 @@ function renderSummary(domainsList) {
 
     domainsList.forEach(domain => {
         const isPermanent = domain.isPermanent || false;
-        const { statusText } = getDomainStatus(domain.expirationDate, isPermanent);
+        const { statusText } = getDomainStatus(domain.expirationDate, isPermanent, domain.alertDays);
         if (statusText === '正常') {
             normalCount++;
         } else if (statusText === '将到期') {
@@ -975,7 +1011,7 @@ function renderGroupTabs() {
 // 生成单个域名卡片的 HTML
 function createDomainCard(info) {
     const isPermanent = info.isPermanent || false;
-    const { statusText, status, daysRemaining } = getDomainStatus(info.expirationDate, isPermanent);
+    const { statusText, status, daysRemaining } = getDomainStatus(info.expirationDate, isPermanent, info.alertDays);
     const registrationDate = new Date(info.registrationDate);
     const expirationDate = new Date(info.expirationDate);
     const today = new Date();
@@ -1022,10 +1058,20 @@ function createDomainCard(info) {
             </div>
         </div>\`;
 
+    const cardDomain = escapeHtml(info.domain);
+    const cardSystem = escapeHtml(info.system || 'N/A');
+    const cardSystemHref = safeUrl(info.systemURL) ? escapeHtml(info.systemURL) : '';
+    const cardSystemHTML = cardSystemHref
+        ? '<a href="' + cardSystemHref + '" target="_blank" rel="noopener" title="点击直达">' + cardSystem + '</a>'
+        : cardSystem;
+    const cardAccount = escapeHtml(info.registerAccount || 'N/A');
+    const cardNote = info.note ? escapeHtml(info.note) : '';
+    const cardAlertDays = formatAlertDays(info.alertDays);
+
     var html = '';
     html += '<div class="domain-card" data-status="' + status + '">';
     html += '<div class="card-header">';
-    html += '<span class="card-domain" data-domain="' + info.domain + '" title="点击即可复制">' + info.domain + '</span>';
+    html += '<span class="card-domain" data-domain="' + cardDomain + '" title="点击即可复制">' + cardDomain + '</span>';
     html += '<div class="card-header-right">';
     if (!isPermanent) {
         html += '<span class="card-status">' + statusText + '</span>';
@@ -1033,14 +1079,16 @@ function createDomainCard(info) {
     html += permanentBadge;
     html += '</div></div>';
     html += '<div class="card-info">';
-    html += '<p><strong><i class="fa fa-registered"></i> 注册商： </strong> <a href="' + (info.systemURL || '') + '" target="_blank" title="点击直达">' + (info.system || 'N/A') + '</a></p>';
-    html += '<p><strong><i class="fa fa-user"></i> 注册账号： </strong> ' + (info.registerAccount || 'N/A') + '</p>';
+    html += '<p><strong><i class="fa fa-registered"></i> 注册商： </strong> ' + cardSystemHTML + '</p>';
+    html += '<p><strong><i class="fa fa-user"></i> 注册账号： </strong> ' + cardAccount + '</p>';
     html += '<p><strong><i class="fa fa-calendar"></i> 注册时间： </strong> ' + (info.registrationDate || 'N/A') + '</p>';
     if (isPermanent) {
         html += '<p><strong><i class="fa fa-calendar"></i> 到期时间： </strong> <span class="status-text-strong">永久</span></p>';
     } else {
         html += '<p><strong><i class="fa fa-calendar"></i> 到期时间： </strong> ' + (info.expirationDate || 'N/A') + '</p>';
     }
+    if (cardAlertDays) html += '<p><strong><i class="fas fa-bell"></i> 提醒节点： </strong> ' + escapeHtml(cardAlertDays) + ' 天</p>';
+    if (cardNote) html += '<p class="card-note"><strong><i class="fas fa-comment-dots"></i> 备注： </strong> ' + cardNote + '</p>';
     html += '<p>' + renderGroupTags(info.groups) + '</p>';
     html += '</div>';
     html += '<div class="card-footer">';
@@ -1184,6 +1232,8 @@ function openDomainForm(domainInfo = null) {
         document.getElementById('system').value = domainInfo.system || '';
         document.getElementById('systemURL').value = domainInfo.systemURL || '';
         document.getElementById('registerAccount').value = domainInfo.registerAccount || '';
+        document.getElementById('alertDays').value = formatAlertDays(domainInfo.alertDays);
+        document.getElementById('note').value = domainInfo.note || '';
         initGroupsTags(domainInfo.groups || '');
         renewalPeriodEl.value = domainInfo.renewalPeriod || '';
         renewalUnitEl.value = domainInfo.renewalUnit || 'year';
@@ -1559,7 +1609,7 @@ function applyFiltersAndSearch() {
     // 计算 currentFilteredDomains
     currentFilteredDomains = domainsForSummary.filter(domain => {
         const isPermanent = domain.isPermanent || false;
-        const { statusText } = getDomainStatus(domain.expirationDate, isPermanent);
+        const { statusText } = getDomainStatus(domain.expirationDate, isPermanent, domain.alertDays);
         if (!prefs.showPermanent && isPermanent) { return false; }
         if (currentStatusFilter === '' || currentStatusFilter === '全部') { return true; }
         if (isPermanent) {

@@ -2,7 +2,7 @@
 
 import {
     getConfig, sendtgMessage, escapeHtml, isValidHttpUrl,
-    beijingDateStr, parseDateOnly, formatDateCN
+    beijingDateStr, parseDateOnly, formatDateCN, parseDomainAlertDays
 } from './utils.js';
 import { getDomainsFromKV } from './api/domains.js';
 
@@ -20,9 +20,16 @@ export async function getDomainsList(env) {
     }
 }
 
-// 是否落在提醒节点上：到期前按 ALERT_DAYS，过期后按 ALERT_EXPIRED_DAYS 每天提醒
-function shouldAlert(daysRemaining, config) {
-    if (daysRemaining >= 0) return config.alertDays.includes(daysRemaining);
+// 域名自定义提醒节点与全局 ALERT_DAYS 取并集；留空（或全是非法值）时仅用全局
+function resolveAlertDays(domainInfo, config) {
+    const own = parseDomainAlertDays(domainInfo.alertDays);
+    if (own.length === 0) return config.alertDays;
+    return [...new Set([...own, ...config.alertDays])].sort((a, b) => b - a);
+}
+
+// 是否落在提醒节点上：到期前按节点判断，过期后按 ALERT_EXPIRED_DAYS 每天提醒
+function shouldAlert(daysRemaining, alertDays, config) {
+    if (daysRemaining >= 0) return alertDays.includes(daysRemaining);
     return daysRemaining >= -config.alertExpiredDays;
 }
 
@@ -81,6 +88,7 @@ function buildSingleMessage(info, config) {
     if (info.registerAccount && info.registerAccount !== 'N/A') {
         lines.push('👤 账号：<code>' + escapeHtml(info.registerAccount) + '</code>');
     }
+    if (info.note) lines.push('📝 备注：' + escapeHtml(info.note));
     lines.push('━━━━━━━━━━━━━━━━');
     lines.push(panelLine(config));
     return lines.join('\n');
@@ -98,6 +106,7 @@ function buildDigestMessage(items, config) {
     for (const item of items) {
         lines.push(urgencyIcon(item.daysRemaining) + ' <code>' + escapeHtml(item.domain) + '</code> · '
             + remainText(item.daysRemaining) + ' · ' + formatDateCN(item.expirationDate));
+        if (item.note) lines.push('   📝 ' + escapeHtml(item.note));
     }
     lines.push('━━━━━━━━━━━━━━━━');
     lines.push(panelLine(config));
@@ -169,12 +178,15 @@ export async function checkDomainsScheduled(env, options = {}) {
         const expirationUTC = Date.parse(expirationIso + 'T00:00:00Z');
         const daysRemaining = Math.round((expirationUTC - todayUTC) / (1000 * 60 * 60 * 24));
 
-        if (!shouldAlert(daysRemaining, config)) continue;
+        const alertDays = resolveAlertDays(domainInfo, config);
+        if (!shouldAlert(daysRemaining, alertDays, config)) continue;
 
         due.push({
             domain: domainInfo.domain,
             expirationDate: expirationIso,
             daysRemaining,
+            alertDays,
+            note: domainInfo.note || '',
             system: domainInfo.system,
             systemURL: domainInfo.systemURL,
             registerAccount: domainInfo.registerAccount || 'N/A',

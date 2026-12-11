@@ -1,6 +1,6 @@
 // src/api/domains.js
 
-import { isPrimaryDomain } from '../utils.js';
+import { isPrimaryDomain, parseDomainAlertDays, DOMAIN_NOTE_MAX } from '../utils.js';
 import { fetchDomainFromAPI } from './whois.js';
 
 const KV_KEY = 'DOMAIN_LIST';
@@ -86,6 +86,10 @@ async function handlePostDomain(request, env) {
         }
         
         // --- KV 更新逻辑 ---
+        // 域名级提醒节点与备注：空数组表示沿用全局 ALERT_DAYS
+        newDomainData.alertDays = parseDomainAlertDays(newDomainData.alertDays);
+        newDomainData.note = String(newDomainData.note || '').replace(/\s+/g, ' ').trim().slice(0, DOMAIN_NOTE_MAX);
+
         delete newDomainData.originalDomain;
         let updatedDomains;
 

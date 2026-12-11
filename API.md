@@ -151,7 +151,9 @@ curl -X GET https://your-domain-check.workers/api/domains \
     "system": "Cloudflare",
     "systemURL": "https://cloudflare.com",
     "registerAccount": "admin@site-a.com",
-    "groups": "主要"
+    "groups": "主要",
+    "alertDays": [180, 90, 30],
+    "note": "免费续期窗口 180 天，到期前 90 天可操作"
   },
   {
     "domain": "backup-b.net",
@@ -180,8 +182,15 @@ curl -X POST https://your-domain-check.workers.dev/api/domains \
             "system": "GoDaddy",
             "systemURL": "https://godaddy.com",
             "registerAccount": "contact@new-domain.com",
-            "groups": "新购"
+            "groups": "新购",
+            "alertDays": "180,90,30",
+            "note": "免费续期窗口 180 天，到期前 90 天可操作"
           }'
+
+> 可选字段：
+>
+> - `alertDays`：该域名专属提醒节点（剩余天数），支持数组或逗号分隔字符串如 `"180,90,30"`；会与全局 `ALERT_DAYS` 合并（并集）生效，留空则仅用全局
+> - `note`：备注，最长 200 字符；保存后显示在域名卡片，并随 Telegram 到期通知一并发送
 ```
 
 - 返回示例

@@ -123,6 +123,13 @@ export function HTML_TEMPLATE (siteName, siteIcon, bgimgURL, githubURL, blogURL,
                     <input type="hidden" id="groups" value="">
                 </div>
 
+                <label for="alertDays"><i class="fas fa-bell"></i> 提醒节点（剩余天数，可选）</label>
+                <input type="text" id="alertDays" placeholder="留空仅用全局；填写的节点与全局合并，如 180,90" autocomplete="off">
+                <small class="field-hint">不同注册商的免费续期窗口不同，可在这里单独设定；填写的节点会与全局 ALERT_DAYS 合并生效。</small>
+
+                <label for="note"><i class="fas fa-comment-dots"></i> 备注（可选）</label>
+                <input type="text" id="note" maxlength="200" placeholder="例如：免费续期窗口 90 天，到期前 30 天可操作" autocomplete="off">
+
                 <button type="submit"><i class="fa fa-save"></i> 保存</button>
             </form>
         </div>

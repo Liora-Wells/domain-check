@@ -286,6 +286,19 @@ body::after {
 .card-info a:hover {
     text-decoration: underline;
 }
+.card-info p.card-note {
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.modal-content small.field-hint {
+    display: block;
+    margin: 2px 0 8px;
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    font-weight: normal;
+}
 .card-footer {
     margin-top: auto;
     padding-top: 8px;

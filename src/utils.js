@@ -59,6 +59,20 @@ export function parseAlertDays(value, fallback = [30, 14, 7, 3, 1, 0]) {
     return days.length > 0 ? [...new Set(days)].sort((a, b) => b - a) : fallback;
 }
 
+// 单个域名的提醒节点：接受数组或逗号分隔字符串，返回去重降序的整数；空值返回 [] 表示沿用全局
+export function parseDomainAlertDays(value) {
+    const raw = Array.isArray(value) ? value.join(',') : value;
+    if (raw === undefined || raw === null || String(raw).trim() === '') return [];
+    const days = String(raw)
+        .split(/[,，\s]+/)
+        .map(item => Number(item.trim()))
+        .filter(item => Number.isInteger(item) && item >= 0 && item <= 3650);
+    return [...new Set(days)].sort((a, b) => b - a);
+}
+
+// 域名备注最大长度
+export const DOMAIN_NOTE_MAX = 200;
+
 // 格式化日期为北京时间 YYYY-MM-DD
 export function formatDateToBeijing(dateStr) {
     const date = new Date(dateStr);
